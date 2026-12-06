@@ -1,0 +1,73 @@
+name: Weekly Macroeconomic Data Update & Pages Deploy
+
+on:
+  schedule:
+    # Runs every Friday at 14:30 UTC (9:30 AM EST / 10:30 AM EDT, after 8:30 AM ET U.S. macro releases)
+    - cron: '30 14 * * 5'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/**'
+      - 'pipeline/**'
+      - '.github/workflows/update-data.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-and-data
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Fetch 50-Year Data & Deploy Dashboard
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch latest macroeconomic data (50-year window)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python -u pipeline/fetch_data.py
+
+      - name: Validate generated dashboard dataset
+        run: python pipeline/validate_data.py
+
+      - name: Commit updated data snapshot on scheduled or manual runs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/dashboard_data.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): weekly Friday macroeconomic update ($(date -u +%Y-%m-%d)) [skip ci]"
+            git push
+          else
+            echo "No data changes since last run."
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static site artifact (docs/)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

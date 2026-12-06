@@ -1,0 +1,847 @@
+/* ==========================================================================
+   United States Macroeconomic & Recession Forecasting Dashboard
+   Editorial Research Design System — Color & Black/White Monochrome Themes
+   ========================================================================== */
+
+:root,
+[data-theme="color"] {
+  --bg-page: #f6f5f0;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eeece4;
+  --bg-hover: #e5e2d7;
+
+  --ink-primary: #14171a;
+  --ink-secondary: #474e57;
+  --ink-muted: #68707a;
+
+  --border: #dcd8cc;
+  --border-subtle: #e9e6dc;
+  --border-strong: #14171a;
+
+  --accent-primary: #173b5e;
+  --accent-secondary: #2c6a9e;
+  --accent-muted: #5b7b9a;
+
+  --status-expansion: #19684e;
+  --status-expansion-bg: #e7f4ee;
+  --status-expansion-border: #b8dfcf;
+
+  --status-watch: #945d12;
+  --status-watch-bg: #fbf2df;
+  --status-watch-border: #e7cfa0;
+
+  --status-warning: #b02e23;
+  --status-warning-bg: #fbe9e7;
+  --status-warning-border: #e9b9b4;
+
+  --shadow-sheet: 0 1px 2px rgba(20, 23, 26, 0.04);
+  --radius-sm: 3px;
+  --radius-md: 5px;
+}
+
+[data-theme="bw"] {
+  --bg-page: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f3f3;
+  --bg-hover: #e6e6e6;
+
+  --ink-primary: #000000;
+  --ink-secondary: #2b2b2b;
+  --ink-muted: #555555;
+
+  --border: #c8c8c8;
+  --border-subtle: #e2e2e2;
+  --border-strong: #000000;
+
+  --accent-primary: #000000;
+  --accent-secondary: #4a4a4a;
+  --accent-muted: #767676;
+
+  --status-expansion: #000000;
+  --status-expansion-bg: #ffffff;
+  --status-expansion-border: #000000;
+
+  --status-watch: #000000;
+  --status-watch-bg: #eaeaea;
+  --status-watch-border: #000000;
+
+  --status-warning: #ffffff;
+  --status-warning-bg: #000000;
+  --status-warning-border: #000000;
+
+  --shadow-sheet: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.serif {
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+}
+
+.container {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* --------------------------------------------------------------------------
+   Masthead & Sticky Control Bar
+   -------------------------------------------------------------------------- */
+.masthead {
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--border-strong);
+  padding: 22px 0 18px;
+}
+
+.masthead-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+
+.masthead-kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+  margin: 0 0 6px;
+}
+
+.masthead h1 {
+  font-family: "Newsreader", Georgia, serif;
+  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--ink-primary);
+}
+
+.masthead-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+  max-width: 68ch;
+}
+
+.masthead-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  text-align: right;
+}
+
+.freshness-line {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.freshness-line strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+/* Theme Segmented Switch */
+.theme-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.theme-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-btn + .theme-btn {
+  border-left: 1px solid var(--border-strong);
+}
+
+.theme-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.theme-btn[aria-pressed="true"] {
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+}
+
+/* Sticky Toolbar */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+}
+
+.toolbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.nav-link {
+  text-decoration: none;
+  font-size: 0.77rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-selector {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 2px;
+}
+
+.range-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 3px 7px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.range-btn:hover {
+  color: var(--ink-primary);
+}
+
+.range-btn.active {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="bw"] .range-btn.active {
+  background: #000000;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-label input {
+  accent-color: var(--accent-primary);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.cycle-select {
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Main Layout & Sections
+   -------------------------------------------------------------------------- */
+main {
+  padding: 28px 0 56px;
+}
+
+.section {
+  margin-bottom: 42px;
+  scroll-margin-top: 68px;
+}
+
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--border-strong);
+  margin-bottom: 18px;
+}
+
+.section-header h2 {
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 1.38rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.section-desc {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Executive KPI Strip
+   -------------------------------------------------------------------------- */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.kpi-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 14px 14px 12px;
+  box-shadow: var(--shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kpi-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.kpi-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.kpi-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+/* Status Badges */
+.badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.badge-expansion {
+  color: var(--status-expansion);
+  background: var(--status-expansion-bg);
+  border-color: var(--status-expansion-border);
+}
+
+.badge-watch {
+  color: var(--status-watch);
+  background: var(--status-watch-bg);
+  border-color: var(--status-watch-border);
+}
+
+[data-theme="bw"] .badge-watch {
+  border-style: dashed;
+}
+
+.badge-warning {
+  color: var(--status-warning);
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+}
+
+/* --------------------------------------------------------------------------
+   Forecasting Hero Grid
+   -------------------------------------------------------------------------- */
+.forecast-layout {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sheet);
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panel-title {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.panel-subtitle {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  margin: 3px 0 0;
+}
+
+.panel-reading {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.panel-reading-val {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.1;
+}
+
+.panel-reading-date {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 270px;
+  flex: 1;
+}
+
+.chart-wrap.tall {
+  height: 320px;
+}
+
+.panel-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+}
+
+/* Gauge & Factor Contributions */
+.risk-gauge-box {
+  margin: 4px 0 16px;
+}
+
+.risk-score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.risk-score-big {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 2.2rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.risk-score-denom {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.risk-bar-track {
+  position: relative;
+  height: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.risk-bar-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  transition: width 0.4s ease;
+}
+
+.risk-bar-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.factor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.factor-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 0.79rem;
+}
+
+.factor-name {
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.factor-val {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.76rem;
+  color: var(--ink-primary);
+}
+
+.factor-bar-bg {
+  grid-column: 1 / -1;
+  height: 5px;
+  background: var(--bg-subtle);
+  position: relative;
+}
+
+.factor-bar-mid {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  background: var(--ink-muted);
+}
+
+.factor-bar-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.factor-bar-seg.risk-up {
+  background: var(--status-warning);
+}
+
+[data-theme="bw"] .factor-bar-seg.risk-up {
+  background: #000000;
+}
+
+.factor-bar-seg.risk-down {
+  background: var(--status-expansion);
+}
+
+[data-theme="bw"] .factor-bar-seg.risk-down {
+  background: #888888;
+}
+
+/* --------------------------------------------------------------------------
+   Chart Grids
+   -------------------------------------------------------------------------- */
+.chart-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   Data Tables (Scorecard & Historical Recessions)
+   -------------------------------------------------------------------------- */
+.table-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  box-shadow: var(--shadow-sheet);
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+
+table.data-table th {
+  text-align: left;
+  font-size: 0.71rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  padding: 11px 14px;
+  border-bottom: 1.5px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+table.data-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+table.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table.data-table tbody tr:hover {
+  background: var(--bg-subtle);
+}
+
+table.data-table .num {
+  text-align: right;
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.zoom-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.zoom-btn:hover {
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  border-color: var(--ink-primary);
+}
+
+/* Methodology & Sources Footer */
+.methodology-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.method-block {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.method-block h3 {
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--ink-primary);
+}
+
+.method-block p,
+.method-block li {
+  font-size: 0.81rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+  margin: 0 0 6px;
+}
+
+.method-block ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 20px 0 36px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.site-footer a {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Loading & Error States */
+.status-banner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 28px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .kpi-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .forecast-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .chart-grid-2,
+  .methodology-grid {
+    grid-template-columns: 1fr;
+  }
+  .masthead-meta {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 600px) {
+  .container {
+    padding: 0 14px;
+  }
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chart-wrap {
+    height: 240px;
+  }
+  .toolbar {
+    position: static;
+  }
+}
+
+/* Print / PDF Export */
+@media print {
+  .toolbar,
+  .theme-switch,
+  .zoom-btn {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+  .panel,
+  .kpi-tile,
+  .table-wrap {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

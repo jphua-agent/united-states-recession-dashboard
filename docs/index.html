@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="color">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>U.S. Macroeconomic &amp; Recession Forecasting Dashboard (50-Year Tracker)</title>
+  <meta
+    name="description"
+    content="Interactive 50-year United States macroeconomic and recession forecasting dashboard tracking yield curves, Sahm Rule, credit spreads, SLOOS, building permits, jobless claims, Real GDP, and labor underutilization. Updated automatically every Friday."
+  />
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Chart.js v4 + Date Adapter (lightweight CDN for static GitHub Pages) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <div>
+        <p class="masthead-kicker">United States Business Cycle Monitor &middot; 50-Year Dataset</p>
+        <h1>Macroeconomic &amp; Recession Forecasting Dashboard</h1>
+        <p class="masthead-subtitle">
+          Fifty years of U.S. leading indicators, credit conditions, labor market triggers, and real output&mdash;synthesized into a weekly quantitative recession risk assessment.
+        </p>
+      </div>
+      <div class="masthead-meta">
+        <div class="theme-switch" role="group" aria-label="Color theme selection">
+          <button
+            type="button"
+            id="theme-btn-color"
+            class="theme-btn"
+            data-theme-choice="color"
+            aria-pressed="true"
+          >
+            Color
+          </button>
+          <button
+            type="button"
+            id="theme-btn-bw"
+            class="theme-btn"
+            data-theme-choice="bw"
+            aria-pressed="false"
+          >
+            Black &amp; White
+          </button>
+        </div>
+        <div class="freshness-line">
+          Last updated: <strong id="meta-updated" class="mono">Loading&hellip;</strong>
+          &middot; Auto-refreshes every Friday
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toolbar" aria-label="Dashboard navigation and chart controls">
+    <div class="container toolbar-inner">
+      <div class="nav-links">
+        <a class="nav-link" href="#forecast">Forecast</a>
+        <a class="nav-link" href="#scorecard">Scorecard</a>
+        <a class="nav-link" href="#financial">Yields &amp; Credit</a>
+        <a class="nav-link" href="#leading">Cycle &amp; Housing</a>
+        <a class="nav-link" href="#labor">Labor</a>
+        <a class="nav-link" href="#macro">GDP &amp; Output</a>
+        <a class="nav-link" href="#recessions">Recessions</a>
+        <a class="nav-link" href="#methodology">Sources</a>
+      </div>
+
+      <div class="controls-group">
+        <div class="range-selector" role="group" aria-label="Chart time horizon">
+          <button type="button" id="range-5y" class="range-btn" data-years="5">5Y</button>
+          <button type="button" id="range-10y" class="range-btn" data-years="10">10Y</button>
+          <button type="button" id="range-20y" class="range-btn" data-years="20">20Y</button>
+          <button type="button" id="range-30y" class="range-btn" data-years="30">30Y</button>
+          <button type="button" id="range-50y" class="range-btn active" data-years="50">50Y</button>
+        </div>
+
+        <label class="sr-only" for="cycle-zoom-select" style="position:absolute;width:1px;height:1px;overflow:hidden;">Zoom to historical recession cycle</label>
+        <select id="cycle-zoom-select" class="cycle-select" aria-label="Zoom to historical recession cycle">
+          <option value="">Cycle Zoom: Full Window</option>
+        </select>
+
+        <label class="toggle-label" for="toggle-recessions">
+          <input type="checkbox" id="toggle-recessions" checked />
+          NBER Shading
+        </label>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="loading-banner" class="status-banner">
+      Loading 50 years of U.S. macroeconomic data&hellip;
+    </div>
+    <div id="error-banner" class="status-banner hidden" role="alert"></div>
+
+    <div id="dashboard-content" class="hidden">
+      <!-- Executive KPI Strip -->
+      <section aria-label="Headline macroeconomic indicators" class="kpi-strip">
+        <article class="kpi-tile">
+          <span class="kpi-label">12M Recession Prob.</span>
+          <span class="kpi-value" id="kpi-prob-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-prob-date" class="mono">--</span>
+            <span id="kpi-prob-badge" class="badge">--</span>
+          </div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Composite Risk Score</span>
+          <span class="kpi-value" id="kpi-risk-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-risk-counts">--</span>
+            <span id="kpi-risk-badge" class="badge">--</span>
+          </div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Real GDP Growth</span>
+          <span class="kpi-value" id="kpi-gdp-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-gdp-sub" class="mono">QoQ SAAR</span>
+            <span id="kpi-gdpnow-sub" class="mono">GDPNow: --</span>
+          </div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Real GDP / Capita</span>
+          <span class="kpi-value" id="kpi-gdppc-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-gdppc-date" class="mono">--</span>
+            <span id="kpi-gdppc-yoy" class="mono">--</span>
+          </div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Unemployment (U-3)</span>
+          <span class="kpi-value" id="kpi-unemp-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-unemp-date" class="mono">--</span>
+            <span id="kpi-u6-sub" class="mono">U-6: --</span>
+          </div>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Sahm Rule Trigger</span>
+          <span class="kpi-value" id="kpi-sahm-val">--</span>
+          <div class="kpi-foot">
+            <span id="kpi-sahm-date" class="mono">Trigger &ge; 0.50</span>
+            <span id="kpi-sahm-badge" class="badge">--</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Section 1: Recession Forecasting -->
+      <section id="forecast" class="section">
+        <div class="section-header">
+          <h2>Recession Forecasting Model</h2>
+          <p class="section-desc">
+            12-month-ahead L2-regularized logistic model trained on 50 years of leading indicators vs. Chauvet-Piger real-time recession probability
+          </p>
+        </div>
+
+        <div class="forecast-layout">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">12-Month Recession Probability vs. Smoothed Real-Time Probability</h3>
+                <p class="panel-subtitle">Percent probability (0&ndash;100%). Shaded vertical bands denote official NBER recessions.</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-forecast">--</div>
+                <div class="panel-reading-date" id="read-forecast-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap tall">
+              <canvas id="chart-forecast"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span id="forecast-auc-note">Model AUC: --</span>
+              <span>Reference lines: 30% elevated watch &middot; 50% high-risk threshold</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Composite Risk Breakdown</h3>
+                <p class="panel-subtitle">Weighted scorecard regime &amp; current logistic model factor drivers</p>
+              </div>
+              <span id="panel-regime-badge" class="badge">--</span>
+            </div>
+
+            <div class="risk-gauge-box">
+              <div class="risk-score-row">
+                <div>
+                  <span class="risk-score-big" id="gauge-score-num">--</span>
+                  <span class="risk-score-denom">/ 100</span>
+                </div>
+                <span class="mono" style="font-size:0.76rem;color:var(--ink-muted);" id="gauge-counts-text">--</span>
+              </div>
+              <div class="risk-bar-track" aria-hidden="true">
+                <div class="risk-bar-fill" id="gauge-bar-fill" style="width:0%;"></div>
+              </div>
+              <div class="risk-bar-ticks mono">
+                <span>0 Expansion</span>
+                <span>40 Caution</span>
+                <span>62+ Recession Risk</span>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border-subtle);padding-top:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+                <span style="font-size:0.78rem;font-weight:600;color:var(--ink-primary);">12M Model Factor Contributions</span>
+                <span style="font-size:0.7rem;color:var(--ink-muted);">Left = lowers risk &middot; Right = raises risk</span>
+              </div>
+              <div id="factor-contributions" class="factor-list"></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 2: Leading Indicator Scorecard -->
+      <section id="scorecard" class="section">
+        <div class="section-header">
+          <h2>Leading Indicator Scorecard</h2>
+          <p class="section-desc">
+            Current readings, 1-year deltas, 50-year historical percentiles, and recession warning thresholds
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="scorecard-table">
+            <thead>
+              <tr>
+                <th>Indicator</th>
+                <th>Domain</th>
+                <th class="num">Latest Value</th>
+                <th class="num">1Y Change</th>
+                <th class="num">50Y Percentile</th>
+                <th>Warning Threshold</th>
+                <th>As Of</th>
+                <th>Signal</th>
+              </tr>
+            </thead>
+            <tbody id="scorecard-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Yield Curves, Credit Spreads & Lending -->
+      <section id="financial" class="section">
+        <div class="section-header">
+          <h2>Yield Curves, Credit Spreads &amp; Sentiment</h2>
+          <p class="section-desc">
+            Market-implied recession pricing, corporate borrowing stress, bank lending standards, and household expectations
+          </p>
+        </div>
+
+        <div class="chart-grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Treasury Yield Curve Spreads (10Y&minus;3M, 10Y&minus;2Y, 10Y&minus;Fed Funds)</h3>
+                <p class="panel-subtitle">Percentage points; negative readings denote yield curve inversion</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-yields">--</div>
+                <div class="panel-reading-date" id="read-yields-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-yields"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: FRED (T10Y3M, T10Y2Y, T10YFF)</span>
+              <span>Inversion threshold: 0.00 pp</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Corporate Credit Spreads (Baa&minus;10Y &amp; High-Yield OAS)</h3>
+                <p class="panel-subtitle">50-year Moody's Baa corporate spread overlaid with ICE BofA High-Yield OAS</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-credit">--</div>
+                <div class="panel-reading-date" id="read-credit-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-credit"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: FRED (BAA10YM, BAMLH0A0HYM2)</span>
+              <span>Note: Free FRED High-Yield OAS spans rolling 3Y window</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Bank Lending Standards (SLOOS C&amp;I Tightening)</h3>
+                <p class="panel-subtitle">Net percentage of domestic banks tightening standards for commercial &amp; industrial loans</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-sloos">--</div>
+                <div class="panel-reading-date" id="read-sloos-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-sloos"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: Federal Reserve Board via FRED (DRTSCILM, DRTSCIS)</span>
+              <span>Quarterly survey (since 1990)</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Consumer Expectations &amp; Sentiment</h3>
+                <p class="panel-subtitle">University of Michigan Index of Consumer Expectations (ICE) &amp; Overall Sentiment</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-sentiment">--</div>
+                <div class="panel-reading-date" id="read-sentiment-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-sentiment"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: UMich Surveys of Consumers (ICE) &amp; FRED (UMCSENT)</span>
+              <span>Index 1966:Q1 = 100</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 4: Composite Leading Index, Housing & Activity -->
+      <section id="leading" class="section">
+        <div class="section-header">
+          <h2>Leading Cycle, Housing &amp; Industrial Activity</h2>
+          <p class="section-desc">
+            Composite leading indicator (LEI proxy), residential building permits, and manufacturing/services expansion trackers
+          </p>
+        </div>
+
+        <div class="chart-grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Composite Leading Indicator (OECD CLI &mdash; LEI Proxy)</h3>
+                <p class="panel-subtitle">Amplitude-adjusted U.S. business cycle turning-point indicator (100 = long-run trend)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-cli">--</div>
+                <div class="panel-reading-date" id="read-cli-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-cli"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Source: OECD via FRED (USALOLITOAASTSAM)</span>
+              <span>Open proxy for Conference Board LEI</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Housing Building Permits (Total &amp; Single-Family)</h3>
+                <p class="panel-subtitle">New privately owned housing units authorized, thousands (seasonally adjusted annual rate)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-permits">--</div>
+                <div class="panel-reading-date" id="read-permits-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-permits"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: U.S. Census / HUD via FRED (PERMIT, PERMIT1)</span>
+              <span>Monthly SAAR</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Manufacturing Diffusion &amp; New Orders (ISM Mfg Proxy)</h3>
+                <p class="panel-subtitle">Philadelphia Fed Manufacturing Business Outlook &amp; New Orders (below 0 = contraction)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-mfg">--</div>
+                <div class="panel-reading-date" id="read-mfg-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-mfg"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: Philly Fed via FRED (GACDFSA066MSFRBPHI, NOCDFSA066MSFRBPHI)</span>
+              <span>50Y open proxy for ISM Manufacturing</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Manufacturing Output vs. Services Payroll Growth (YoY %)</h3>
+                <p class="panel-subtitle">Year-over-year % growth in Manufacturing Industrial Production &amp; Service-Providing Employment</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-activity">--</div>
+                <div class="panel-reading-date" id="read-activity-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-activity"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: Fed / BLS via FRED (IPMAN, SRVPRD)</span>
+              <span>50Y Goods &amp; Services activity proxy</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 5: Labor Market -->
+      <section id="labor" class="section">
+        <div class="section-header">
+          <h2>Labor Market &amp; Recession Triggers</h2>
+          <p class="section-desc">
+            Unemployment (U-3), broader underemployment (U-6), weekly initial jobless claims, and the real-time Sahm Rule
+          </p>
+        </div>
+
+        <div class="chart-grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Unemployment (U-3) &amp; Underemployment (U-6) Rates</h3>
+                <p class="panel-subtitle">Percent of civilian labor force; U-6 includes discouraged &amp; involuntary part-time workers</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-unemp">--</div>
+                <div class="panel-reading-date" id="read-unemp-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-unemp"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: U.S. BLS via FRED (UNRATE, U6RATE)</span>
+              <span>U-6 series begins Jan 1994</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">The Sahm Rule Recession Indicator</h3>
+                <p class="panel-subtitle">3-month avg unemployment rate minus prior 12-month low (threshold &ge; 0.50 pp)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-sahm">--</div>
+                <div class="panel-reading-date" id="read-sahm-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-sahm"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Source: Claudia Sahm / BLS via FRED (SAHMREALTIME)</span>
+              <span>Recession onset trigger: 0.50 pp</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Initial Jobless Claims (Weekly &amp; 4-Week Moving Average)</h3>
+                <p class="panel-subtitle">Thousands of new state unemployment insurance filings (capped axis tooltip for 2020 spike readability)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-claims">--</div>
+                <div class="panel-reading-date" id="read-claims-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-claims"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: U.S. Dept. of Labor via FRED (ICSA, IC4WSA)</span>
+              <span>Weekly Thursday release</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Underemployment Slack Spread (U-6 Minus U-3)</h3>
+                <p class="panel-subtitle">Percentage-point gap isolating marginally attached &amp; involuntary part-time labor slack</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-slack">--</div>
+                <div class="panel-reading-date" id="read-slack-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-slack"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Derived: BLS U6RATE &minus; UNRATE</span>
+              <span>Widens rapidly during economic slowdowns</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 6: Real GDP & Living Standards -->
+      <section id="macro" class="section">
+        <div class="section-header">
+          <h2>Macroeconomic Output &amp; GDP per Capita</h2>
+          <p class="section-desc">
+            Inflation-adjusted quarterly GDP growth, year-over-year expansion pace, Atlanta Fed GDPNow, and real GDP per capita
+          </p>
+        </div>
+
+        <div class="chart-grid-2">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Real GDP Growth (QoQ Annualized, YoY %, &amp; GDPNow)</h3>
+                <p class="panel-subtitle">Quarterly BEA real GDP growth rate paired with Atlanta Fed current-quarter nowcast</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-gdp">--</div>
+                <div class="panel-reading-date" id="read-gdp-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-gdp"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Sources: U.S. BEA &amp; Atlanta Fed via FRED (A191RL1Q225SBEA, GDPC1, GDPNOW)</span>
+              <span>Zero line marks contraction</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Real GDP per Capita (Chained 2017 Dollars)</h3>
+                <p class="panel-subtitle">Inflation-adjusted U.S. output per resident (quarterly SAAR)</p>
+              </div>
+              <div class="panel-reading">
+                <div class="panel-reading-val" id="read-gdppc">--</div>
+                <div class="panel-reading-date" id="read-gdppc-date">--</div>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-gdppc"></canvas>
+            </div>
+            <div class="panel-foot">
+              <span>Source: U.S. BEA via FRED (A939RX0Q048SBEA)</span>
+              <span>Inflation-adjusted living standard proxy</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 7: Historical Recessions Table -->
+      <section id="recessions" class="section">
+        <div class="section-header">
+          <h2>Official U.S. Recessions (Last 50 Years)</h2>
+          <p class="section-desc">
+            NBER Business Cycle Dating Committee contractions with peak unemployment and real GDP peak-to-trough declines
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Recession Episode</th>
+                <th>Start (Peak+1)</th>
+                <th>End (Trough)</th>
+                <th class="num">Duration</th>
+                <th class="num">Peak Unemployment</th>
+                <th class="num">Real GDP Peak&ndash;Trough</th>
+                <th class="num">Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="recessions-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 8: Methodology & Pipeline -->
+      <section id="methodology" class="section">
+        <div class="section-header">
+          <h2>Methodology, Data Sources &amp; Automation</h2>
+          <p class="section-desc">
+            Transparent open-data ingestion, proxy mapping, and weekly Friday scheduling
+          </p>
+        </div>
+
+        <div class="methodology-grid">
+          <div class="method-block">
+            <h3>Primary Data Pipeline</h3>
+            <p>
+              A zero-dependency Python pipeline (<code>pipeline/fetch_data.py</code>) pulls 50+ years of historical observations from the Federal Reserve Bank of St. Louis (<strong>FRED</strong>) and the <strong>University of Michigan Surveys of Consumers</strong>, validates data integrity, and publishes a static JSON bundle served via GitHub Pages.
+            </p>
+          </div>
+          <div class="method-block">
+            <h3>Open Proxies for Proprietary Series</h3>
+            <ul>
+              <li><strong>Conference Board LEI:</strong> Represented via the 50-year <strong>OECD Composite Leading Indicator</strong> (<code>USALOLITOAASTSAM</code>).</li>
+              <li><strong>ISM Manufacturing &amp; Services PMIs:</strong> Represented via 50-year <strong>Philly Fed Manufacturing Outlook &amp; New Orders</strong>, <strong>Manufacturing Output (IPMAN)</strong>, and <strong>Service-Providing Employment (SRVPRD)</strong>.</li>
+              <li><strong>Credit Spreads:</strong> Combines 50-year <strong>Moody's Baa&minus;10Y</strong> with recent <strong>ICE BofA High-Yield OAS</strong>.</li>
+            </ul>
+          </div>
+          <div class="method-block">
+            <h3>Weekly Friday Refresh &amp; Model</h3>
+            <p>
+              A GitHub Actions workflow runs automatically <strong>every Friday at 14:30 UTC</strong> (following 8:30 AM ET BLS/BEA releases). The 12-month recession forecast fits an L2-regularized logistic regression over the full 50-year window predicting NBER recession onset within the next 1&ndash;12 months. For informational research only&mdash;not investment advice.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>United States Macroeconomic &amp; Recession Forecasting Dashboard &middot; Data: FRED, BEA, BLS, Census, NBER, OECD, UMich</span>
+      <span>Press <kbd class="mono">T</kbd> to toggle Color / Black &amp; White theme</span>
+    </div>
+  </footer>
+</body>
+</html>
