@@ -314,12 +314,13 @@ body {
 
 .cycle-select {
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--ink-primary);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 5px 8px;
+  padding: 4px 7px;
+  max-width: 190px;
   cursor: pointer;
 }
 
@@ -384,16 +385,17 @@ main {
 }
 
 .kpi-label {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.055em;
   color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .kpi-value {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 1.55rem;
+  font-size: 1.52rem;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -404,9 +406,16 @@ main {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  font-size: 0.74rem;
+  gap: 4px;
+  font-size: 0.7rem;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.fan-foot-pill {
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--accent-primary);
+  font-weight: 500;
 }
 
 /* Status Badges */

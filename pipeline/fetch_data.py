@@ -874,6 +874,226 @@ def compute_scorecard(
     }
 
 
+def empirical_quantile(sorted_vals: list[float], q: float) -> float:
+    """Linear-interpolated quantile on a pre-sorted non-empty list."""
+    n = len(sorted_vals)
+    if n == 1:
+        return sorted_vals[0]
+    pos = q * (n - 1)
+    lo = int(math.floor(pos))
+    hi = min(n - 1, lo + 1)
+    frac = pos - lo
+    return sorted_vals[lo] + frac * (sorted_vals[hi] - sorted_vals[lo])
+
+
+def add_months_iso(iso_date: str, months: int) -> str:
+    """Shift an ISO date string forward by N calendar months (clamping day to 28)."""
+    d = date.fromisoformat(iso_date)
+    idx = d.year * 12 + (d.month - 1) + months
+    y, m = idx // 12, (idx % 12) + 1
+    return f"{y:04d}-{m:02d}-{min(d.day, 28):02d}"
+
+
+def compute_series_fan(
+    points: list[tuple[str, float]],
+    *,
+    frequency: str = "monthly",
+    mode: str = "ar1",
+    bounds: tuple[float | None, float | None] = (None, None),
+    max_history_years: int = 35,
+    decimals: int = 2,
+) -> dict[str, Any]:
+    """
+    Compute 12-month-ahead fan chart prediction intervals (50% and 90% CI)
+    using a damped AR(1) model (or log-difference AR(1) with drift for trending levels)
+    paired with empirical multi-step historical forecast error quantiles.
+
+    Returns compact points: [date_iso, p05, p25, p50, p75, p95], anchored at h=0.
+    """
+    if len(points) < 16:
+        return {"method": "insufficient_data", "horizon_months": 12, "points": []}
+
+    anchor_date, anchor_val = points[-1]
+
+    # Regularize onto monthly or quarterly grid for multi-step AR estimation
+    if frequency == "quarterly":
+        step_months = 3
+        horizon_steps = 4
+        reg = [(d, v) for d, v in points]
+        max_pts = max_history_years * 4
+    else:
+        step_months = 1
+        horizon_steps = 12
+        monthly_map: dict[str, tuple[str, float]] = {}
+        for d, v in points:
+            monthly_map[d[:7]] = (d, v)
+        reg = [monthly_map[k] for k in sorted(monthly_map.keys())]
+        max_pts = max_history_years * 12
+
+    if len(reg) > max_pts:
+        reg = reg[-max_pts:]
+
+    vals = [v for _, v in reg]
+    n = len(vals)
+    lo_bound, hi_bound = bounds
+
+    def clamp_val(x: float) -> float:
+        if lo_bound is not None:
+            x = max(lo_bound, x)
+        if hi_bound is not None:
+            x = min(hi_bound, x)
+        return round(x, decimals)
+
+    fan_points: list[list[Any]] = [
+        [anchor_date, round(anchor_val, decimals)] + [round(anchor_val, decimals)] * 4
+    ]
+
+    if mode == "log_drift" and all(v > 0 for v in vals):
+        # AR(1) on quarterly/monthly log-differences for trending level series (e.g. Real GDP/capita)
+        g = [math.log(vals[i] / vals[i - 1]) for i in range(1, n)]
+        mu = sum(g) / len(g)
+        x_g, y_g = g[:-1], g[1:]
+        mx = sum(x_g) / len(x_g)
+        my = sum(y_g) / len(y_g)
+        denom = sum((xi - mx) ** 2 for xi in x_g)
+        phi = sum((xi - mx) * (yi - my) for xi, yi in zip(x_g, y_g)) / denom if denom > 1e-12 else 0.0
+        phi = max(0.0, min(0.75, phi))
+
+        # Empirical cumulative log-growth errors per horizon
+        last_g = g[-1]
+        for h in range(1, horizon_steps + 1):
+            errs: list[float] = []
+            for t in range(1, n - h):
+                g_t = math.log(vals[t] / vals[t - 1])
+                pred_cum = sum(mu + (phi**k) * (g_t - mu) for k in range(1, h + 1))
+                actual_cum = math.log(vals[t + h] / vals[t])
+                errs.append(actual_cum - pred_cum)
+            errs.sort()
+            med_err = empirical_quantile(errs, 0.50) if errs else 0.0
+            q05 = empirical_quantile(errs, 0.05) - med_err
+            q25 = empirical_quantile(errs, 0.25) - med_err
+            q75 = empirical_quantile(errs, 0.75) - med_err
+            q95 = empirical_quantile(errs, 0.95) - med_err
+
+            f_cum = sum(mu + (phi**k) * (last_g - mu) for k in range(1, h + 1))
+            f_date = add_months_iso(anchor_date, h * step_months)
+            fan_points.append(
+                [
+                    f_date,
+                    clamp_val(anchor_val * math.exp(f_cum + q05)),
+                    clamp_val(anchor_val * math.exp(f_cum + q25)),
+                    clamp_val(anchor_val * math.exp(f_cum)),
+                    clamp_val(anchor_val * math.exp(f_cum + q75)),
+                    clamp_val(anchor_val * math.exp(f_cum + q95)),
+                ]
+            )
+        return {
+            "method": "Log-Drift AR(1) + Empirical Quantiles",
+            "horizon_months": 12,
+            "phi": round(phi, 3),
+            "points": fan_points,
+        }
+
+    # Stationary / damped AR(1) in levels (winsorize extreme 2% tails like 2020 COVID shock for robust OLS)
+    sorted_vals = sorted(vals)
+    w_lo = empirical_quantile(sorted_vals, 0.02)
+    w_hi = empirical_quantile(sorted_vals, 0.98)
+    w_vals = [max(w_lo, min(w_hi, v)) for v in vals]
+
+    x = w_vals[:-1]
+    y = w_vals[1:]
+    mx = sum(x) / len(x)
+    my = sum(y) / len(y)
+    denom = sum((xi - mx) ** 2 for xi in x)
+    phi = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y)) / denom if denom > 1e-12 else 0.7
+    phi = max(0.15, min(0.96, phi))
+
+    # Residual std for analytical fallback when series history is short
+    resids = [yi - (my + phi * (xi - my)) for xi, yi in zip(x, y)]
+    sigma_e = math.sqrt(sum(r * r for r in resids) / max(1, len(resids) - 2))
+
+    # Ensure gently monotonic spread across horizons
+    prev_lo90_spread = 0.0
+    prev_lo50_spread = 0.0
+    prev_hi50_spread = 0.0
+    prev_hi90_spread = 0.0
+
+    for h in range(1, horizon_steps + 1):
+        center = my + (phi**h) * (anchor_val - my)
+        errs = []
+        for t in range(0, n - h):
+            pred_h = my + (phi**h) * (vals[t] - my)
+            errs.append(vals[t + h] - pred_h)
+
+        if len(errs) >= 20:
+            errs.sort()
+            med_e = empirical_quantile(errs, 0.50)
+            lo90_s = max(prev_lo90_spread, med_e - empirical_quantile(errs, 0.05))
+            lo50_s = max(prev_lo50_spread, med_e - empirical_quantile(errs, 0.25))
+            hi50_s = max(prev_hi50_spread, empirical_quantile(errs, 0.75) - med_e)
+            hi90_s = max(prev_hi90_spread, empirical_quantile(errs, 0.95) - med_e)
+        else:
+            mult = math.sqrt(sum((phi ** (2 * k)) for k in range(h)))
+            se_h = sigma_e * mult
+            lo90_s = max(prev_lo90_spread, 1.645 * se_h)
+            lo50_s = max(prev_lo50_spread, 0.674 * se_h)
+            hi50_s = max(prev_hi50_spread, 0.674 * se_h)
+            hi90_s = max(prev_hi90_spread, 1.645 * se_h)
+
+        # Keep inner 50% strictly inside outer 90%
+        lo50_s = min(lo50_s, lo90_s)
+        hi50_s = min(hi50_s, hi90_s)
+        prev_lo90_spread, prev_lo50_spread = lo90_s, lo50_s
+        prev_hi50_spread, prev_hi90_spread = hi50_s, hi90_s
+
+        f_date = add_months_iso(anchor_date, h * step_months)
+        p05 = clamp_val(center - lo90_s)
+        p25 = clamp_val(center - lo50_s)
+        p50 = clamp_val(center)
+        p75 = clamp_val(center + hi50_s)
+        p95 = clamp_val(center + hi90_s)
+        fan_points.append([f_date, p05, p25, p50, p75, p95])
+
+    return {
+        "method": "AR(1) + Empirical Horizon Quantiles",
+        "horizon_months": 12,
+        "phi": round(phi, 3),
+        "points": fan_points,
+    }
+
+
+def build_fan_forecasts(
+    raw_series: dict[str, list[tuple[str, float]]],
+    derived_raw: dict[str, list[tuple[str, float]]],
+    forecast_model: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate 12-month fan interval forecasts for all primary charted dashboard series."""
+    prob_pts = [(d, float(v)) for d, v in forecast_model.get("series", [])]
+
+    specs: list[tuple[str, list[tuple[str, float]], dict[str, Any]]] = [
+        ("FORECAST_PROB", prob_pts, {"frequency": "monthly", "bounds": (0.0, 100.0), "decimals": 1}),
+        ("T10Y3M", raw_series["T10Y3M"], {"frequency": "monthly", "bounds": (-5.0, 7.0)}),
+        ("BAA10YM", raw_series["BAA10YM"], {"frequency": "monthly", "bounds": (0.2, 12.0)}),
+        ("DRTSCILM", raw_series["DRTSCILM"], {"frequency": "quarterly", "bounds": (-80.0, 100.0), "decimals": 1}),
+        ("UMICH_ICE", derived_raw["UMICH_ICE"], {"frequency": "monthly", "bounds": (20.0, 130.0), "decimals": 1}),
+        ("USALOLITOAASTSAM", raw_series["USALOLITOAASTSAM"], {"frequency": "monthly", "bounds": (88.0, 112.0)}),
+        ("PERMIT", raw_series["PERMIT"], {"frequency": "monthly", "bounds": (300.0, 3000.0), "decimals": 0}),
+        ("GACDFSA066MSFRBPHI", raw_series["GACDFSA066MSFRBPHI"], {"frequency": "monthly", "bounds": (-80.0, 80.0), "decimals": 1}),
+        ("SRVPRD_YOY", derived_raw["SRVPRD_YOY"], {"frequency": "monthly", "bounds": (-15.0, 15.0)}),
+        ("UNRATE", raw_series["UNRATE"], {"frequency": "monthly", "bounds": (2.0, 18.0), "decimals": 1}),
+        ("SAHMREALTIME", raw_series["SAHMREALTIME"], {"frequency": "monthly", "bounds": (-0.5, 10.0)}),
+        ("IC4WSA", raw_series["IC4WSA"], {"frequency": "monthly", "bounds": (100.0, 1500.0), "decimals": 0}),
+        ("U6_U3_SPREAD", derived_raw["U6_U3_SPREAD"], {"frequency": "monthly", "bounds": (1.5, 12.0)}),
+        ("GDPC1_YOY", derived_raw["GDPC1_YOY"], {"frequency": "quarterly", "bounds": (-10.0, 12.0)}),
+        ("A939RX0Q048SBEA", raw_series["A939RX0Q048SBEA"], {"frequency": "quarterly", "mode": "log_drift", "bounds": (10000.0, None), "decimals": 0}),
+    ]
+
+    fans: dict[str, Any] = {}
+    for sid, pts, kwargs in specs:
+        fans[sid] = compute_series_fan(pts, **kwargs)
+    return fans
+
+
 def main() -> int:
     print(f"Fetching U.S. macroeconomic data ({FETCH_START.isoformat()} -> {TODAY.isoformat()})...")
     existing_data: dict[str, Any] = {}
@@ -941,12 +1161,13 @@ def main() -> int:
 
     display_start_iso = DISPLAY_START.isoformat()
 
-    # Build recession episodes & forecasting model
+    # Build recession episodes, forecasting model & 12-month fan intervals
     recessions = extract_recessions(
         raw_series["USREC"], raw_series["UNRATE"], raw_series["GDPC1"], display_start_iso
     )
     forecast = build_recession_forecast_model(raw_series, umich_ice, display_start_iso)
     scorecard = compute_scorecard(raw_series, derived_raw)
+    fans = build_fan_forecasts(raw_series, derived_raw, forecast)
 
     # Package output series (downsampling daily series to weekly for fast web rendering)
     packaged_series: dict[str, Any] = {}
@@ -1050,6 +1271,7 @@ def main() -> int:
         },
         "scorecard": scorecard,
         "forecast": forecast,
+        "fans": fans,
         "recessions": recessions,
         "series": packaged_series,
     }
@@ -1060,6 +1282,7 @@ def main() -> int:
     print(f"\nWrote {OUTPUT_PATH.relative_to(REPO_ROOT)} ({size_kb:.1f} KB)")
     print(f"Composite Risk Score : {scorecard['composite_risk_score']}/100 ({scorecard['regime']})")
     print(f"12M Recession Prob.  : {forecast['latest_probability_pct']}% (AUC={forecast['in_sample_auc']})")
+    print(f"12M Fan Forecasts    : {len(fans)} indicator fans generated")
     print(f"NBER Recessions (50Y): {len(recessions)}")
     return 0
 

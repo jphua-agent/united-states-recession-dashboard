@@ -49,9 +49,22 @@ def main() -> int:
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     errors: list[str] = []
 
-    for top_key in ("metadata", "scorecard", "forecast", "recessions", "series"):
+    for top_key in ("metadata", "scorecard", "forecast", "fans", "recessions", "series"):
         if top_key not in data:
             errors.append(f"Missing top-level key: {top_key}")
+
+    fans = data.get("fans", {})
+    if len(fans) < 12:
+        errors.append(f"Expected >= 12 fan forecasts, got {len(fans)}")
+    for fid, fobj in fans.items():
+        fpts = fobj.get("points", [])
+        if len(fpts) < 5:
+            errors.append(f"Fan forecast {fid} has too few points: {len(fpts)}")
+            continue
+        for row in fpts:
+            if len(row) != 6 or not (row[1] <= row[2] <= row[3] <= row[4] <= row[5]):
+                errors.append(f"Fan forecast {fid} invalid quantile order: {row}")
+                break
 
     series = data.get("series", {})
     for sid in REQUIRED_SERIES:

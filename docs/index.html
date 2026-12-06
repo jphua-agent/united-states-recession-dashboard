@@ -78,6 +78,7 @@
 
       <div class="controls-group">
         <div class="range-selector" role="group" aria-label="Chart time horizon">
+          <button type="button" id="range-3y" class="range-btn" data-years="3">3Y</button>
           <button type="button" id="range-5y" class="range-btn" data-years="5">5Y</button>
           <button type="button" id="range-10y" class="range-btn" data-years="10">10Y</button>
           <button type="button" id="range-20y" class="range-btn" data-years="20">20Y</button>
@@ -87,8 +88,13 @@
 
         <label class="sr-only" for="cycle-zoom-select" style="position:absolute;width:1px;height:1px;overflow:hidden;">Zoom to historical recession cycle</label>
         <select id="cycle-zoom-select" class="cycle-select" aria-label="Zoom to historical recession cycle">
-          <option value="">Cycle Zoom: Full Window</option>
+          <option value="">Cycle Zoom: Full</option>
         </select>
+
+        <label class="toggle-label" for="toggle-fan">
+          <input type="checkbox" id="toggle-fan" checked />
+          12M Fan
+        </label>
 
         <label class="toggle-label" for="toggle-recessions">
           <input type="checkbox" id="toggle-recessions" checked />
@@ -636,9 +642,9 @@
             </ul>
           </div>
           <div class="method-block">
-            <h3>Weekly Friday Refresh &amp; Model</h3>
+            <h3>Weekly Friday Refresh &amp; Fan Forecasts</h3>
             <p>
-              A GitHub Actions workflow runs automatically <strong>every Friday at 14:30 UTC</strong> (following 8:30 AM ET BLS/BEA releases). The 12-month recession forecast fits an L2-regularized logistic regression over the full 50-year window predicting NBER recession onset within the next 1&ndash;12 months. For informational research only&mdash;not investment advice.
+              GitHub Actions refreshes the dataset <strong>every Friday at 14:30 UTC</strong> (following 8:30 AM ET BLS/BEA releases). The 12-month recession forecast fits an L2-regularized logistic regression over 50 years of leading indicators. Each graph's <strong>12-month fan interval</strong> plots a damped AR(1) (or log-drift AR(1) for GDP per capita) projection with empirical <strong>50%</strong> and <strong>90%</strong> multi-step prediction bands. For informational research only&mdash;not investment advice.
             </p>
           </div>
         </div>

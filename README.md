@@ -8,7 +8,8 @@ An interactive 50-year U.S. macroeconomic and recession forecasting dashboard bu
 
 ## Features
 
-- **50-Year Historical Coverage (1976–Present):** Every chart supports interactive `5Y`, `10Y`, `20Y`, `30Y`, and `50Y` time windows, NBER recession shading, hover crosshairs, and one-click historical recession cycle zoom.
+- **50-Year Historical Coverage (1976–Present):** Every chart supports interactive `3Y`, `5Y`, `10Y`, `20Y`, `30Y`, and `50Y` time windows, NBER recession shading, hover crosshairs, and one-click historical recession cycle zoom.
+- **12-Month Forecast Fan Intervals:** All 15 macroeconomic and leading charts include a toggleable 12-month forward fan chart displaying median projections alongside empirical **50%** and **90%** prediction intervals (damped AR(1) in levels / log-drift AR(1) for Real GDP per capita).
 - **Quantitative 12-Month Recession Forecast:** Pure-Python L2-regularized logistic regression trained on 50 years of leading indicators (`T10YFF`, OECD CLI momentum, Initial Claims YoY, Building Permits YoY, Consumer Expectations, Philly Fed Mfg Outlook), plotted alongside the Chauvet-Piger Smoothed Recession Probability (`RECPROUSM156N`).
 - **Leading Indicator Risk Scorecard:** 10-indicator weighted composite risk score (`0–100`) with Expansion / Watch / Warning statuses, 1-year deltas, and 50-year percentiles.
 - **Light & Dark Themes:** Instant switch between the default Editorial Light theme and a high-contrast institutional **Dark** theme (respects system `prefers-color-scheme`, persisted in `localStorage`, press `T` to toggle).

@@ -11,6 +11,7 @@
     theme: "light", // "light" | "dark"
     years: 50,
     customWindow: null, // { start: "YYYY-MM-DD", end: "YYYY-MM-DD", label: string } | null
+    showFan: true,
     showRecessions: true,
     charts: new Map(),
   };
@@ -29,6 +30,11 @@
       quaternary: "#945d12",
       barPositive: "rgba(23, 59, 94, 0.72)",
       barNegative: "rgba(176, 46, 35, 0.78)",
+      fanFill90: "rgba(23, 59, 94, 0.13)",
+      fanFill50: "rgba(23, 59, 94, 0.27)",
+      fanMedian: "#173b5e",
+      fanBackdrop: "rgba(23, 59, 94, 0.035)",
+      fanDivider: "rgba(23, 59, 94, 0.36)",
       grid: "#e8e5dc",
       axisText: "#5a626d",
       thresholdLine: "#b02e23",
@@ -52,6 +58,11 @@
       quaternary: "#ebb454",
       barPositive: "rgba(108, 176, 232, 0.76)",
       barNegative: "rgba(232, 112, 102, 0.82)",
+      fanFill90: "rgba(108, 176, 232, 0.15)",
+      fanFill50: "rgba(108, 176, 232, 0.30)",
+      fanMedian: "#8bc1ed",
+      fanBackdrop: "rgba(108, 176, 232, 0.05)",
+      fanDivider: "rgba(139, 193, 237, 0.42)",
       grid: "#252c35",
       axisText: "#9aa4b2",
       thresholdLine: "#e87066",
@@ -68,7 +79,7 @@
   };
 
   /* ------------------------------------------------------------------------
-     Custom Chart.js Plugin: NBER Recession Bands, Threshold Lines, Crosshair
+     Custom Chart.js Plugin: NBER Recession Bands, Forecast Zone, Thresholds
      ------------------------------------------------------------------------ */
   const macroAnnotationsPlugin = {
     id: "macroAnnotations",
@@ -76,10 +87,10 @@
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x) return;
       const palette = PALETTES[STATE.theme];
+      const xScale = scales.x;
 
       // 1. NBER Recession Vertical Bands
       if (STATE.showRecessions && STATE.data && STATE.data.recessions) {
-        const xScale = scales.x;
         ctx.save();
         ctx.beginPath();
         ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
@@ -98,6 +109,34 @@
           }
         }
         ctx.restore();
+      }
+
+      // 2. 12-Month Forecast Horizon Backdrop & Divider
+      const fanAnchorTs = pluginOptions && pluginOptions.fanAnchorTs;
+      if (STATE.showFan && !STATE.customWindow && fanAnchorTs) {
+        const anchorX = xScale.getPixelForValue(fanAnchorTs);
+        if (anchorX > chartArea.left && anchorX < chartArea.right) {
+          ctx.save();
+          ctx.fillStyle = palette.fanBackdrop;
+          ctx.fillRect(anchorX, chartArea.top, chartArea.right - anchorX, chartArea.height);
+
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = palette.fanDivider;
+          ctx.moveTo(anchorX, chartArea.top);
+          ctx.lineTo(anchorX, chartArea.bottom);
+          ctx.stroke();
+
+          if (chartArea.right - anchorX >= 56) {
+            ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+            ctx.fillStyle = palette.fanMedian;
+            ctx.textAlign = "right";
+            ctx.textBaseline = "top";
+            ctx.fillText("12M FAN", chartArea.right - 4, chartArea.top + 4);
+          }
+          ctx.restore();
+        }
       }
     },
     afterDatasetsDraw(chart, _args, pluginOptions) {
@@ -812,10 +851,208 @@
     ];
   }
 
+  const CHART_FAN_MAP = {
+    "chart-forecast": "FORECAST_PROB",
+    "chart-yields": "T10Y3M",
+    "chart-credit": "BAA10YM",
+    "chart-sloos": "DRTSCILM",
+    "chart-sentiment": "UMICH_ICE",
+    "chart-cli": "USALOLITOAASTSAM",
+    "chart-permits": "PERMIT",
+    "chart-mfg": "GACDFSA066MSFRBPHI",
+    "chart-activity": "SRVPRD_YOY",
+    "chart-unemp": "UNRATE",
+    "chart-sahm": "SAHMREALTIME",
+    "chart-claims": "IC4WSA",
+    "chart-slack": "U6_U3_SPREAD",
+    "chart-gdp": "GDPC1_YOY",
+    "chart-gdppc": "A939RX0Q048SBEA",
+  };
+
+  function formatChartValue(v, cfg) {
+    if (v === null || v === undefined || Number.isNaN(v)) return "--";
+    if (cfg.yCompactCurrency) {
+      return "$" + Math.round(v).toLocaleString("en-US");
+    }
+    const dec = cfg.yTickSuffix === "K" ? 0 : 2;
+    return `${cfg.yTickPrefix || ""}${Number(v).toFixed(dec)}${cfg.yTickSuffix || ""}`;
+  }
+
+  function buildFanDatasets(fanObj, palette) {
+    const pts = fanObj.points;
+    const toSeries = (colIdx) =>
+      pts.map((row) => ({
+        x: new Date(row[0] + "T00:00:00").getTime(),
+        y: row[colIdx],
+      }));
+
+    // Lookup map by timestamp for clean consolidated fan tooltips
+    const byTs = new Map();
+    for (const row of pts) {
+      const ts = new Date(row[0] + "T00:00:00").getTime();
+      byTs.set(ts, { p05: row[1], p25: row[2], p50: row[3], p75: row[4], p95: row[5] });
+    }
+
+    const datasets = [
+      {
+        type: "line",
+        label: "90% Upper",
+        data: toSeries(5),
+        borderWidth: 0,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        fill: false,
+        tension: 0.2,
+        _hideLegend: true,
+        _fanAux: true,
+      },
+      {
+        type: "line",
+        label: "90% Interval",
+        data: toSeries(1),
+        borderWidth: 0,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        backgroundColor: palette.fanFill90,
+        fill: "-1",
+        tension: 0.2,
+        _hideLegend: true,
+        _fanAux: true,
+      },
+      {
+        type: "line",
+        label: "50% Upper",
+        data: toSeries(4),
+        borderWidth: 0,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        fill: false,
+        tension: 0.2,
+        _hideLegend: true,
+        _fanAux: true,
+      },
+      {
+        type: "line",
+        label: "50% Interval",
+        data: toSeries(2),
+        borderWidth: 0,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+        backgroundColor: palette.fanFill50,
+        fill: "-1",
+        tension: 0.2,
+        _hideLegend: true,
+        _fanAux: true,
+      },
+      {
+        type: "line",
+        label: "12M Forecast (50% / 90% Fan)",
+        data: toSeries(3),
+        borderColor: palette.fanMedian,
+        borderDash: [5, 4],
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        fill: false,
+        tension: 0.2,
+        _fanMedian: true,
+        _fanLookup: byTs,
+      },
+    ];
+
+    const anchorTs = new Date(pts[0][0] + "T00:00:00").getTime();
+    const endTs = new Date(pts[pts.length - 1][0] + "T00:00:00").getTime();
+    return { datasets, anchorTs, endTs, lastRow: pts[pts.length - 1] };
+  }
+
+  function updatePanelFanFooter(canvas, cfg, fanLastRow) {
+    const panel = canvas.closest(".panel");
+    if (!panel) return;
+    const foot = panel.querySelector(".panel-foot");
+    if (!foot) return;
+
+    let pill = foot.querySelector(".fan-foot-pill");
+    if (!STATE.showFan || STATE.customWindow || !fanLastRow) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement("span");
+      pill.className = "fan-foot-pill";
+      foot.appendChild(pill);
+    }
+    const med = formatChartValue(fanLastRow[3], cfg);
+    const lo90 = formatChartValue(fanLastRow[1], cfg);
+    const hi90 = formatChartValue(fanLastRow[5], cfg);
+    pill.textContent = `12M Fan (${fmtDateShort(fanLastRow[0])}): ${med} [${lo90}–${hi90} 90% CI]`;
+  }
+
+  let interactionRegistered = false;
+  function ensureMacroTimeInteraction() {
+    if (interactionRegistered || typeof Chart === "undefined") return;
+    Chart.Interaction.modes.macroTime = function (chart, e) {
+      const xScale = chart.scales && chart.scales.x;
+      if (!xScale) return [];
+      const cursorTs = xScale.getValueForPixel(e.x);
+      if (cursorTs === undefined || Number.isNaN(cursorTs)) return [];
+
+      const pluginOpts =
+        (chart.options.plugins && chart.options.plugins.macroAnnotations) || {};
+      const fanAnchorTs = pluginOpts.fanAnchorTs || null;
+      const inForecastZone = Boolean(fanAnchorTs && cursorTs > fanAnchorTs);
+
+      // Tolerance proportional to visible span so sparse series (e.g. quarterly) match nearby cursor dates
+      const spanMs = Math.max(1, xScale.max - xScale.min);
+      const maxGapMs = Math.max(45 * 24 * 60 * 60 * 1000, spanMs * 0.04);
+
+      const items = [];
+      const datasets = chart.data.datasets || [];
+      for (let dsIdx = 0; dsIdx < datasets.length; dsIdx++) {
+        const ds = datasets[dsIdx];
+        if (!chart.isDatasetVisible(dsIdx)) continue;
+        if (ds._fanAux) continue;
+        if (inForecastZone && !ds._fanMedian) continue;
+        if (!inForecastZone && ds._fanMedian) continue;
+
+        const meta = chart.getDatasetMeta(dsIdx);
+        const rawData = ds.data || [];
+        if (!rawData.length || !meta || !meta.data || !meta.data.length) continue;
+
+        // Binary search nearest timestamp
+        let lo = 0;
+        let hi = rawData.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (rawData[mid].x < cursorTs) lo = mid + 1;
+          else hi = mid;
+        }
+        let bestIdx = lo;
+        if (lo > 0) {
+          const dCur = Math.abs(rawData[lo].x - cursorTs);
+          const dPrev = Math.abs(rawData[lo - 1].x - cursorTs);
+          if (dPrev < dCur) bestIdx = lo - 1;
+        }
+        const bestPt = rawData[bestIdx];
+        if (!bestPt || !meta.data[bestIdx]) continue;
+        if (Math.abs(bestPt.x - cursorTs) <= maxGapMs) {
+          items.push({
+            element: meta.data[bestIdx],
+            datasetIndex: dsIdx,
+            index: bestIdx,
+          });
+        }
+      }
+      return items;
+    };
+    interactionRegistered = true;
+  }
+
   function renderAllCharts() {
+    ensureMacroTimeInteraction();
     const p = PALETTES[STATE.theme];
-    const w = getActiveWindow();
+    const baseWindow = getActiveWindow();
     const configs = buildChartConfigs();
+    const allFans = STATE.data.fans || {};
 
     for (const cfg of configs) {
       const canvas = document.getElementById(cfg.id);
@@ -826,22 +1063,50 @@
         existing.destroy();
       }
 
+      const fanKey = CHART_FAN_MAP[cfg.id];
+      const fanObj = fanKey ? allFans[fanKey] : null;
+      const useFan =
+        STATE.showFan &&
+        !STATE.customWindow &&
+        fanObj &&
+        Array.isArray(fanObj.points) &&
+        fanObj.points.length >= 2;
+
+      const datasets = [...cfg.datasets];
+      let fanAnchorTs = null;
+      let chartMaxX = baseWindow.max;
+      let fanLastRow = null;
+
+      if (useFan) {
+        const built = buildFanDatasets(fanObj, p);
+        datasets.push(...built.datasets);
+        fanAnchorTs = built.anchorTs;
+        fanLastRow = built.lastRow;
+        // Extend x-axis smoothly to fit the 12-month forecast horizon + subtle right breathing room
+        const padMs = 20 * 24 * 60 * 60 * 1000;
+        chartMaxX = Math.max(baseWindow.max, built.endTs + padMs);
+      }
+
+      updatePanelFanFooter(canvas, cfg, fanLastRow);
+
+      const visibleLegendCount = datasets.filter((d) => !d._hideLegend).length;
+
       const chart = new Chart(canvas.getContext("2d"), {
         type: "line",
         data: {
-          datasets: cfg.datasets,
+          datasets,
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           animation: false,
           interaction: {
-            mode: "index",
+            mode: "macroTime",
             intersect: false,
           },
           plugins: {
             legend: {
-              display: cfg.datasets.length > 1,
+              display: visibleLegendCount > 1,
               position: "top",
               align: "start",
               labels: {
@@ -849,6 +1114,10 @@
                 boxWidth: 16,
                 boxHeight: 2,
                 padding: 12,
+                filter(legendItem, chartData) {
+                  const ds = chartData.datasets[legendItem.datasetIndex];
+                  return !(ds && ds._hideLegend);
+                },
                 font: {
                   family: '"IBM Plex Sans", sans-serif',
                   size: 11,
@@ -879,35 +1148,51 @@
                   const ts = items[0].parsed.x;
                   const dt = new Date(ts);
                   const iso = dt.toISOString().slice(0, 10);
-                  const inRec = STATE.data.recessions.some(
-                    (r) => iso >= r.start && iso <= r.end
-                  );
                   const label = dt.toLocaleDateString("en-US", {
                     year: "numeric",
                     month: "short",
                     day: "numeric",
                   });
+                  if (fanAnchorTs && ts > fanAnchorTs) {
+                    return `${label}  [12M FORECAST]`;
+                  }
+                  const inRec = STATE.data.recessions.some(
+                    (r) => iso >= r.start && iso <= r.end
+                  );
                   return inRec ? `${label}  [NBER RECESSION]` : label;
                 },
                 label(ctx) {
+                  if (ctx.dataset._fanAux) return null;
                   const v = ctx.parsed.y;
-                  if (v === null || v === undefined) return "";
-                  const formatted = cfg.yCompactCurrency
-                    ? "$" + Math.round(v).toLocaleString("en-US")
-                    : `${cfg.yTickPrefix || ""}${v.toFixed(2)}${cfg.yTickSuffix || ""}`;
-                  return ` ${ctx.dataset.label}: ${formatted}`;
+                  if (v === null || v === undefined) return null;
+
+                  if (ctx.dataset._fanMedian && ctx.dataset._fanLookup) {
+                    const ts = ctx.parsed.x;
+                    // Skip duplicating the anchor point where actuals already show the value
+                    if (fanAnchorTs && ts === fanAnchorTs) return null;
+                    const band = ctx.dataset._fanLookup.get(ts);
+                    if (band) {
+                      return [
+                        ` 12M Median: ${formatChartValue(band.p50, cfg)}`,
+                        ` 50% Band  : ${formatChartValue(band.p25, cfg)} – ${formatChartValue(band.p75, cfg)}`,
+                        ` 90% Band  : ${formatChartValue(band.p05, cfg)} – ${formatChartValue(band.p95, cfg)}`,
+                      ];
+                    }
+                  }
+                  return ` ${ctx.dataset.label}: ${formatChartValue(v, cfg)}`;
                 },
               },
             },
             macroAnnotations: {
               thresholds: cfg.thresholds || [],
+              fanAnchorTs,
             },
           },
           scales: {
             x: {
               type: "time",
-              min: w.min,
-              max: w.max,
+              min: baseWindow.min,
+              max: chartMaxX,
               grid: {
                 display: false,
               },
@@ -1041,6 +1326,12 @@
       }
       const [startIso, endIso, name] = val.split("|");
       zoomToRecessionCycle(startIso, endIso, name);
+    });
+
+    // 12-Month Forecast Fan toggle
+    document.getElementById("toggle-fan").addEventListener("change", (e) => {
+      STATE.showFan = e.target.checked;
+      if (STATE.data) renderAllCharts();
     });
 
     // NBER Recession shading toggle
