@@ -11,7 +11,7 @@ An interactive 50-year U.S. macroeconomic and recession forecasting dashboard bu
 - **50-Year Historical Coverage (1976–Present):** Every chart supports interactive `5Y`, `10Y`, `20Y`, `30Y`, and `50Y` time windows, NBER recession shading, hover crosshairs, and one-click historical recession cycle zoom.
 - **Quantitative 12-Month Recession Forecast:** Pure-Python L2-regularized logistic regression trained on 50 years of leading indicators (`T10YFF`, OECD CLI momentum, Initial Claims YoY, Building Permits YoY, Consumer Expectations, Philly Fed Mfg Outlook), plotted alongside the Chauvet-Piger Smoothed Recession Probability (`RECPROUSM156N`).
 - **Leading Indicator Risk Scorecard:** 10-indicator weighted composite risk score (`0–100`) with Expansion / Watch / Warning statuses, 1-year deltas, and 50-year percentiles.
-- **Color & Black-and-White Themes:** Instant switch between the default Editorial Color theme and a high-contrast **Black & White** monochrome print theme (using dashed series distinctions and hatched monochrome NBER bands). Press `T` to toggle.
+- **Light & Dark Themes:** Instant switch between the default Editorial Light theme and a high-contrast institutional **Dark** theme (respects system `prefers-color-scheme`, persisted in `localStorage`, press `T` to toggle).
 - **Automated Weekly Friday Updates:** GitHub Actions runs every Friday at `14:30 UTC` (after 8:30 AM ET U.S. macro releases), refreshes `docs/data/dashboard_data.json`, runs schema/freshness validation, commits changes, and redeploys GitHub Pages.
 
 ---

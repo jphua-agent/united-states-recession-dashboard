@@ -4,7 +4,7 @@
    ========================================================================== */
 
 :root,
-[data-theme="color"] {
+[data-theme="light"] {
   --bg-page: #f6f5f0;
   --bg-surface: #ffffff;
   --bg-subtle: #eeece4;
@@ -39,37 +39,38 @@
   --radius-md: 5px;
 }
 
-[data-theme="bw"] {
-  --bg-page: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3f3f3;
-  --bg-hover: #e6e6e6;
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #0e1114;
+  --bg-surface: #15191e;
+  --bg-subtle: #1c2229;
+  --bg-hover: #242b34;
 
-  --ink-primary: #000000;
-  --ink-secondary: #2b2b2b;
-  --ink-muted: #555555;
+  --ink-primary: #eceef1;
+  --ink-secondary: #b4bcc6;
+  --ink-muted: #848e9b;
 
-  --border: #c8c8c8;
-  --border-subtle: #e2e2e2;
-  --border-strong: #000000;
+  --border: #2a313b;
+  --border-subtle: #20262e;
+  --border-strong: #d4dae2;
 
-  --accent-primary: #000000;
-  --accent-secondary: #4a4a4a;
-  --accent-muted: #767676;
+  --accent-primary: #6cb0e8;
+  --accent-secondary: #8bc1ed;
+  --accent-muted: #76889c;
 
-  --status-expansion: #000000;
-  --status-expansion-bg: #ffffff;
-  --status-expansion-border: #000000;
+  --status-expansion: #5ad1a4;
+  --status-expansion-bg: rgba(38, 166, 118, 0.14);
+  --status-expansion-border: rgba(90, 209, 164, 0.35);
 
-  --status-watch: #000000;
-  --status-watch-bg: #eaeaea;
-  --status-watch-border: #000000;
+  --status-watch: #ebb454;
+  --status-watch-bg: rgba(217, 155, 43, 0.14);
+  --status-watch-border: rgba(235, 180, 84, 0.35);
 
-  --status-warning: #ffffff;
-  --status-warning-bg: #000000;
-  --status-warning-border: #000000;
+  --status-warning: #f27c72;
+  --status-warning-bg: rgba(224, 82, 71, 0.16);
+  --status-warning-border: rgba(242, 124, 114, 0.38);
 
-  --shadow-sheet: none;
+  --shadow-sheet: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
 *,
@@ -287,9 +288,9 @@ body {
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
-[data-theme="bw"] .range-btn.active {
-  background: #000000;
-  color: #ffffff;
+[data-theme="dark"] .range-btn.active {
+  background: var(--ink-primary);
+  color: var(--bg-page);
   box-shadow: none;
 }
 
@@ -431,10 +432,6 @@ main {
   color: var(--status-watch);
   background: var(--status-watch-bg);
   border-color: var(--status-watch-border);
-}
-
-[data-theme="bw"] .badge-watch {
-  border-style: dashed;
 }
 
 .badge-warning {
@@ -628,16 +625,8 @@ main {
   background: var(--status-warning);
 }
 
-[data-theme="bw"] .factor-bar-seg.risk-up {
-  background: #000000;
-}
-
 .factor-bar-seg.risk-down {
   background: var(--status-expansion);
-}
-
-[data-theme="bw"] .factor-bar-seg.risk-down {
-  background: #888888;
 }
 
 /* --------------------------------------------------------------------------

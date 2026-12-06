@@ -8,7 +8,7 @@
 
   const STATE = {
     data: null,
-    theme: "color", // "color" | "bw"
+    theme: "light", // "light" | "dark"
     years: 50,
     customWindow: null, // { start: "YYYY-MM-DD", end: "YYYY-MM-DD", label: string } | null
     showRecessions: true,
@@ -16,10 +16,10 @@
   };
 
   /* ------------------------------------------------------------------------
-     Theme Palettes (Editorial Color vs. Pure Black & White Monochrome)
+     Theme Palettes (Editorial Light & Institutional Dark)
      ------------------------------------------------------------------------ */
   const PALETTES = {
-    color: {
+    light: {
       primary: "#173b5e",
       primaryFill: "rgba(23, 59, 94, 0.11)",
       secondary: "#b02e23",
@@ -33,6 +33,7 @@
       axisText: "#5a626d",
       thresholdLine: "#b02e23",
       thresholdNeutral: "#68707a",
+      thresholdPillBg: "rgba(255, 255, 255, 0.88)",
       recessionFill: "rgba(176, 46, 35, 0.10)",
       crosshair: "rgba(20, 23, 26, 0.25)",
       tooltipBg: "#14171a",
@@ -41,48 +42,30 @@
       dashSecondary: [],
       dashTertiary: [5, 4],
     },
-    bw: {
-      primary: "#000000",
-      primaryFill: "rgba(0, 0, 0, 0.08)",
-      secondary: "#525252",
-      secondaryFill: "rgba(82, 82, 82, 0.08)",
-      tertiary: "#7a7a7a",
-      tertiaryFill: "rgba(122, 122, 122, 0.06)",
-      quaternary: "#333333",
-      barPositive: "#111111",
-      barNegative: "#999999",
-      grid: "#e2e2e2",
-      axisText: "#222222",
-      thresholdLine: "#000000",
-      thresholdNeutral: "#444444",
-      recessionFill: "#ebebeb",
-      crosshair: "rgba(0, 0, 0, 0.35)",
-      tooltipBg: "#000000",
-      tooltipFg: "#ffffff",
-      tooltipBorder: "#000000",
-      dashSecondary: [6, 4],
-      dashTertiary: [2, 3],
+    dark: {
+      primary: "#6cb0e8",
+      primaryFill: "rgba(108, 176, 232, 0.14)",
+      secondary: "#e87066",
+      secondaryFill: "rgba(232, 112, 102, 0.12)",
+      tertiary: "#4ec49b",
+      tertiaryFill: "rgba(78, 196, 155, 0.12)",
+      quaternary: "#ebb454",
+      barPositive: "rgba(108, 176, 232, 0.76)",
+      barNegative: "rgba(232, 112, 102, 0.82)",
+      grid: "#252c35",
+      axisText: "#9aa4b2",
+      thresholdLine: "#e87066",
+      thresholdNeutral: "#8c96a4",
+      thresholdPillBg: "rgba(21, 25, 30, 0.90)",
+      recessionFill: "rgba(232, 112, 102, 0.13)",
+      crosshair: "rgba(236, 238, 241, 0.28)",
+      tooltipBg: "#0b0d10",
+      tooltipFg: "#eceef1",
+      tooltipBorder: "#343d49",
+      dashSecondary: [],
+      dashTertiary: [5, 4],
     },
   };
-
-  let cachedBwHatch = null;
-  function getBwHatchPattern(ctx) {
-    if (cachedBwHatch) return cachedBwHatch;
-    const pCanvas = document.createElement("canvas");
-    pCanvas.width = 8;
-    pCanvas.height = 8;
-    const pCtx = pCanvas.getContext("2d");
-    pCtx.fillStyle = "#f0f0f0";
-    pCtx.fillRect(0, 0, 8, 8);
-    pCtx.strokeStyle = "#c4c4c4";
-    pCtx.lineWidth = 1;
-    pCtx.beginPath();
-    pCtx.moveTo(0, 8);
-    pCtx.lineTo(8, 0);
-    pCtx.stroke();
-    cachedBwHatch = ctx.createPattern(pCanvas, "repeat");
-    return cachedBwHatch;
-  }
 
   /* ------------------------------------------------------------------------
      Custom Chart.js Plugin: NBER Recession Bands, Threshold Lines, Crosshair
@@ -102,8 +85,7 @@
         ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
         ctx.clip();
 
-        ctx.fillStyle =
-          STATE.theme === "bw" ? getBwHatchPattern(ctx) : palette.recessionFill;
+        ctx.fillStyle = palette.recessionFill;
 
         for (const rec of STATE.data.recessions) {
           const x1 = xScale.getPixelForValue(new Date(rec.start + "T00:00:00").getTime());
@@ -148,7 +130,7 @@
             const padX = 4;
             const labelX = chartArea.left + 6;
             const labelY = Math.max(chartArea.top + 13, yPx - 3);
-            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+            ctx.fillStyle = palette.thresholdPillBg;
             ctx.fillRect(labelX - padX, labelY - 11, textW + padX * 2, 12);
             ctx.fillStyle = th.alert ? palette.thresholdLine : palette.thresholdNeutral;
             ctx.fillText(th.label, labelX, labelY);
@@ -979,7 +961,7 @@
      Theme, Range, & Cycle Controls
      ------------------------------------------------------------------------ */
   function applyTheme(theme) {
-    STATE.theme = theme === "bw" ? "bw" : "color";
+    STATE.theme = theme === "dark" || theme === "bw" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", STATE.theme);
     try {
       localStorage.setItem("us-recession-theme", STATE.theme);
@@ -1032,7 +1014,7 @@
       btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
     });
 
-    // Keyboard shortcut 'T' for quick Color / B&W toggle
+    // Keyboard shortcut 'T' for quick Light / Dark toggle
     document.addEventListener("keydown", (e) => {
       if (
         e.key.toLowerCase() === "t" &&
@@ -1041,7 +1023,7 @@
         !e.altKey &&
         !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)
       ) {
-        applyTheme(STATE.theme === "color" ? "bw" : "color");
+        applyTheme(STATE.theme === "light" ? "dark" : "light");
       }
     });
 
@@ -1072,11 +1054,19 @@
      Bootstrap
      ------------------------------------------------------------------------ */
   async function init() {
-    let savedTheme = "color";
+    let savedTheme = "light";
     try {
-      savedTheme = localStorage.getItem("us-recession-theme") || "color";
+      const stored = localStorage.getItem("us-recession-theme");
+      if (stored) {
+        savedTheme = stored;
+      } else if (
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      ) {
+        savedTheme = "dark";
+      }
     } catch (_) {
-      savedTheme = "color";
+      savedTheme = "light";
     }
     applyTheme(savedTheme);
     bindControls();
